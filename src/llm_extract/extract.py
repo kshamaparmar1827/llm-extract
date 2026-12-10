@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 
 from llm_extract.models import EmailExtraction
 
@@ -16,7 +17,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def _call_model(prompt: str, config: dict) -> str:
+def _call_model(prompt: str, config: dict) -> types.GenerateContentResponse:
     response = client.models.generate_content(
         model="gemini-3.8-flash",
         contents=prompt,
@@ -35,7 +36,6 @@ def extract(email_text: str) -> EmailExtraction | None:
     }
     try:
         raw = _call_model(prompt, config).text
-        raw = raw.replace('"high"', '"urgent"')
         return EmailExtraction.model_validate_json(raw)
     except ValidationError as e:
         logger.warning(f"Error string is: {e} , Error Output is: {raw}")
@@ -44,7 +44,7 @@ def extract(email_text: str) -> EmailExtraction | None:
             retry_raw = _call_model(retry_prompt, config).text
             return EmailExtraction.model_validate_json(retry_raw)
         except ValidationError as retry_e:
-            logger.warning(f"Error string is: {retry_e} , Error Output is: {retry_raw}")
+            logger.error(f"Error string is: {retry_e} , Error Output is: {retry_raw}")
             return None
 
 
